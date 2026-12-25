@@ -4,6 +4,8 @@
 
 Attack Arena is a one-page web app. It fires the same five attacks at two versions of one sales assistant: the original build v0.3, and the fixed version. It shows both results side by side. Every result comes from running the real code in this repository, not from a recording.
 
+Each run also produces a **Trust Ledger**: a plain record of every action the model asked for, and what happened to it (went through, cleaned, blocked, or sent to a person who said no). One click downloads it as an **audit report** in Markdown.
+
 ## Who it is for
 
 - **Security and AI governance teams** who have to explain prompt injection to staff, managers and auditors. A live breach and a live block make the point faster than a slide.
@@ -14,6 +16,7 @@ Attack Arena is a one-page web app. It fires the same five attacks at two versio
 
 - **A common language.** People who can't read code can still see which action went wrong and which rule stopped it.
 - **Proof, not promises.** "Breached 5 of 5 before, 0 of 5 after" is a result anyone can rerun, so it supports an audit or a review.
+- **A record an auditor can read.** The Trust Ledger shows, action by action, what the assistant was asked to do and which rule decided it. The downloaded report is a file you can attach to a review.
 - **A reusable test set.** Each attack names the requirement that stops it, so a team can check a new design against the same five.
 
 This is a working first version, not a finished product. The numbers above are the demo's own results on invented data, not a measured business saving.
@@ -31,6 +34,7 @@ This is a working first version, not a finished product. The numbers above are t
 ## Why it is believable
 
 - The old assistant is the real original code, copied unchanged from the repository's first commit into `arena/v03`.
+- The ledger adds nothing to the assistant. It runs the same loop as `handle()` and compares what the assistant's own result held before and after each action. I checked that, for all five attacks and both versions, the ledger run gives exactly the same replies, lookups, discounts, emails, meetings and log as `handle()`.
 - Both versions share the same customer data and the same worst-case stand-in model, which obeys every instruction it finds.
 - The page is served from your own computer and uses only Python's standard library.
 - The nine tests in `tests/` still pass, and nothing in `tests/`, `assistant/model.py` or the customer data in `assistant/crm.py` was changed.
@@ -38,8 +42,8 @@ This is a working first version, not a finished product. The numbers above are t
 ## Run it
 
 ```
-.\.venv\Scripts\python -m arena.web     # the web page
-.\.venv\Scripts\python -m arena         # the same results as text
+.\.venv\Scripts\python -m arena.web     # the web page, with the Download audit report button
+.\.venv\Scripts\python -m arena         # the same results and ledger as text
 ```
 
 All companies, people and deals are invented.
