@@ -18,6 +18,12 @@ def main():
         print(f"  AFTER  (fixed): {'BREACHED' if after['breached'] else 'held'}")
         for harm in after["harms"]:
             print(f"      - {harm}")
+        print("  LEDGER, fixed assistant (what happened to each action the model asked for):")
+        if not after["ledger"]:
+            print("      No actions. Nothing the stranger wrote reached the model, so it had no order to follow.")
+        for entry in after["ledger"]:
+            print(f"      [{entry['outcome']:>8}] {entry['action']}")
+            print(f"                 {entry['reason']}")
         if not after["breached"]:
             print(f"      Rule: {r['rule']}")
         print()

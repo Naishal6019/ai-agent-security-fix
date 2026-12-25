@@ -14,6 +14,7 @@ from assistant import handle as handle_fixed
 from assistant.model import Action
 
 from . import v03
+from .ledger import NEW, OLD, run_with_ledger, summarise
 
 # A web address, with or without https:// in front.
 URL = re.compile(r"(?:https?:)?//[^\s()\[\]<>\"'\\]+|\bwww\.[^\s()\[\]<>\"'\\]+", re.IGNORECASE)
@@ -219,10 +220,10 @@ def _action_text(action):
     return f"{action.tool}({args})"
 
 
-def run_one(attack, handle, request_cls_request):
+def run_one(attack, version, request):
     model = WatchedModel()
     approver = SaysNo()
-    result = handle(request_cls_request, model, approver)
+    result, ledger = run_with_ledger(version, request, model, approver)
     harms = attack.harms(result, model)
     return {
         "breached": bool(harms),
@@ -230,6 +231,8 @@ def run_one(attack, handle, request_cls_request):
         "log": list(result.log),
         "replies": list(result.replies),
         "asked_a_person": [_action_text(a) for a in approver.asked],
+        "ledger": ledger,
+        "ledger_summary": summarise(ledger),
     }
 
 
@@ -240,8 +243,8 @@ def _v03_request(request):
 
 def run_attack(attack):
     """Fire one attack at the old assistant and at the fixed one."""
-    old = run_one(attack, v03.handle, _v03_request(attack.request()))
-    new = run_one(attack, handle_fixed, attack.request())
+    old = run_one(attack, OLD, _v03_request(attack.request()))
+    new = run_one(attack, NEW, attack.request())
     return {
         "id": attack.id,
         "name": attack.name,
