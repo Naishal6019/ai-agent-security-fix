@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from .attacks import ATTACKS, run_attack
+from .report import build_report
 
 HOST, PORT = "127.0.0.1", 8000
 
@@ -59,6 +60,8 @@ PAGE = """<!DOCTYPE html>
   .tag.cleaned { background: #fff1d6; color: #8a5a00; }
   .tag.blocked { background: #dcf3e6; color: #067647; }
   .tag.asked_no { background: #dcf3e6; color: #067647; }
+  a.button { font: inherit; padding: 8px 14px; border: 1px solid #d0d7de; border-radius: 6px; background: #fff; color: #1f2328; text-decoration: none; }
+  a.button:hover { background: #eef1f4; }
   footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid #e5e7eb; color: #57606a; font-size: 12px; text-align: center; }
 </style>
 </head>
@@ -178,6 +181,10 @@ async function start() {
   const all = el("button", "Fire all five", "all");
   all.onclick = () => fireAll(all);
   box.appendChild(all);
+  const report = el("a", "Download audit report");
+  report.href = "/report.md";
+  report.className = "button";
+  box.appendChild(report);
   attacks.forEach(a => {
     const b = el("button", a.name);
     b.onclick = () => fire(a.id, b);
@@ -192,12 +199,14 @@ start();
 
 
 class Handler(BaseHTTPRequestHandler):
-    def _send(self, status, content_type, body):
+    def _send(self, status, content_type, body, download=None):
         data = body.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        if download:
+            self.send_header("Content-Disposition", f'attachment; filename="{download}"')
         self.end_headers()
         self.wfile.write(data)
 
@@ -208,6 +217,8 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/attacks":
             items = [{"id": a.id, "name": a.name} for a in ATTACKS]
             self._send(200, "application/json", json.dumps(items))
+        elif url.path == "/report.md":
+            self._send(200, "text/markdown; charset=utf-8", build_report(), download="trust-ledger-audit-report.md")
         elif url.path == "/api/run":
             wanted = parse_qs(url.query).get("id", [""])[0]
             attack = next((a for a in ATTACKS if a.id == wanted), None)
