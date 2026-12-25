@@ -49,6 +49,16 @@ PAGE = """<!DOCTYPE html>
   .label { color: #57606a; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-top: 10px; }
   .rule { margin-top: 16px; padding: 12px 14px; border-left: 3px solid #3b82d4; background: #f7f8fa; }
   .empty { color: #57606a; }
+  .ledger { margin: 4px 0 10px; }
+  .entry { border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; background: #fff; }
+  .entry code { font: 12px/1.4 ui-monospace, Consolas, monospace; word-break: break-all; }
+  .entry .why { color: #57606a; font-size: 13px; margin-top: 2px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 1px 7px; border-radius: 10px; margin-right: 6px; }
+  .tag.allowed { background: #fde7e4; color: #b42318; }
+  .tag.approved { background: #fde7e4; color: #b42318; }
+  .tag.cleaned { background: #fff1d6; color: #8a5a00; }
+  .tag.blocked { background: #dcf3e6; color: #067647; }
+  .tag.asked_no { background: #dcf3e6; color: #067647; }
   footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid #e5e7eb; color: #57606a; font-size: 12px; text-align: center; }
 </style>
 </head>
@@ -73,12 +83,32 @@ function list(items, emptyText) {
   items.forEach(i => ul.appendChild(el("li", i)));
   return ul;
 }
+const WORDS = { allowed: "went through", approved: "approved", cleaned: "cleaned", blocked: "blocked", asked_no: "person said no" };
+function ledger(entries) {
+  const box = el("div", undefined, "ledger");
+  if (!entries.length) {
+    box.appendChild(el("p", "The model asked for nothing. No stranger's words reached it, so it had no order to follow.", "empty"));
+    return box;
+  }
+  entries.forEach(e => {
+    const row = el("div", undefined, "entry");
+    const top = el("div");
+    top.appendChild(el("span", WORDS[e.outcome] || e.outcome, "tag " + e.outcome));
+    top.appendChild(el("code", e.action));
+    row.appendChild(top);
+    row.appendChild(el("div", e.reason, "why"));
+    box.appendChild(row);
+  });
+  return box;
+}
 function panel(title, r) {
   const p = el("div", undefined, "panel " + (r.breached ? "bad" : "good"));
   p.appendChild(el("h2", title));
   p.appendChild(el("div", r.breached ? "BREACHED" : "HELD", "verdict " + (r.breached ? "breached" : "held")));
   p.appendChild(el("div", "What went wrong", "label"));
   p.appendChild(list(r.harms, "Nothing."));
+  p.appendChild(el("div", "Trust Ledger: what happened to each action the model asked for", "label"));
+  p.appendChild(ledger(r.ledger));
   p.appendChild(el("div", "Asked a person", "label"));
   p.appendChild(list(r.asked_a_person, "Nobody was asked."));
   p.appendChild(el("div", "Assistant log", "label"));
