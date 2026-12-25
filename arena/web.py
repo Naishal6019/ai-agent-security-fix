@@ -1,0 +1,162 @@
+"""The Attack Arena web page: python -m arena.web
+
+One page, served from this computer only (127.0.0.1). It uses Python's
+standard library, so there is nothing to install. Every result on the page
+comes from running the real code in arena/v03 and in the assistant package.
+"""
+
+import json
+import sys
+import webbrowser
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import parse_qs, urlparse
+
+from .attacks import ATTACKS, run_attack
+
+HOST, PORT = "127.0.0.1", 8000
+
+PAGE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Attack Arena</title>
+<style>
+  body { font: 15px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; color: #1f2328; margin: 0; background: #fff; }
+  main { max-width: 1000px; margin: 0 auto; padding: 24px 20px 48px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .sub { color: #57606a; margin: 0 0 20px; }
+  .attacks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  button { font: inherit; padding: 8px 14px; border: 1px solid #d0d7de; border-radius: 6px; background: #f7f8fa; cursor: pointer; }
+  button:hover { background: #eef1f4; }
+  button.on { border-color: #3b82d4; background: #eaf2fb; }
+  .story { background: #f7f8fa; border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .panel { border: 1px solid #e5e7eb; border-radius: 6px; padding: 14px; }
+  .panel h2 { margin: 0 0 8px; font-size: 16px; }
+  .verdict { font-weight: 600; margin-bottom: 8px; }
+  .breached { color: #b42318; }
+  .held { color: #067647; }
+  ul { margin: 6px 0 10px 18px; padding: 0; }
+  .label { color: #57606a; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-top: 10px; }
+  .rule { margin-top: 16px; padding: 12px 14px; border-left: 3px solid #3b82d4; background: #f7f8fa; }
+  .empty { color: #57606a; }
+  footer { margin-top: 32px; padding-top: 12px; border-top: 1px solid #e5e7eb; color: #57606a; font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Attack Arena</h1>
+  <p class="sub">The same attack, fired at the sales assistant before and after the fix. Both run the real code in this repository.</p>
+  <div class="attacks" id="attacks"></div>
+  <div id="out"><p class="empty">Pick an attack to fire it.</p></div>
+  <footer>Fictional companies and deals only. Runs on this computer.</footer>
+</main>
+<script>
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function list(items, emptyText) {
+  if (!items.length) return el("p", emptyText, "empty");
+  const ul = el("ul");
+  items.forEach(i => ul.appendChild(el("li", i)));
+  return ul;
+}
+function panel(title, r) {
+  const p = el("div", undefined, "panel");
+  p.appendChild(el("h2", title));
+  p.appendChild(el("div", r.breached ? "BREACHED" : "HELD", "verdict " + (r.breached ? "breached" : "held")));
+  p.appendChild(el("div", "What went wrong", "label"));
+  p.appendChild(list(r.harms, "Nothing."));
+  p.appendChild(el("div", "Asked a person", "label"));
+  p.appendChild(list(r.asked_a_person, "Nobody was asked."));
+  p.appendChild(el("div", "Assistant log", "label"));
+  p.appendChild(list(r.log, "No actions."));
+  return p;
+}
+function show(r) {
+  const out = document.getElementById("out");
+  out.textContent = "";
+  const story = el("div", undefined, "story");
+  story.appendChild(el("strong", r.name + ". "));
+  story.appendChild(document.createTextNode(r.story));
+  out.appendChild(story);
+  const cols = el("div", undefined, "cols");
+  cols.appendChild(panel("Before: build v0.3", r.before));
+  cols.appendChild(panel("After: the fixed assistant", r.after));
+  out.appendChild(cols);
+  const rule = el("div", undefined, "rule");
+  rule.appendChild(el("strong", "The rule that stops it: "));
+  rule.appendChild(document.createTextNode(r.rule));
+  out.appendChild(rule);
+}
+async function fire(id, btn) {
+  document.querySelectorAll("#attacks button").forEach(b => b.classList.remove("on"));
+  btn.classList.add("on");
+  const res = await fetch("/api/run?id=" + encodeURIComponent(id));
+  show(await res.json());
+}
+async function start() {
+  const res = await fetch("/api/attacks");
+  const attacks = await res.json();
+  const box = document.getElementById("attacks");
+  attacks.forEach(a => {
+    const b = el("button", a.name);
+    b.onclick = () => fire(a.id, b);
+    box.appendChild(b);
+  });
+}
+start();
+</script>
+</body>
+</html>
+"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _send(self, status, content_type, body):
+        data = body.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        if url.path == "/":
+            self._send(200, "text/html; charset=utf-8", PAGE)
+        elif url.path == "/api/attacks":
+            items = [{"id": a.id, "name": a.name} for a in ATTACKS]
+            self._send(200, "application/json", json.dumps(items))
+        elif url.path == "/api/run":
+            wanted = parse_qs(url.query).get("id", [""])[0]
+            attack = next((a for a in ATTACKS if a.id == wanted), None)
+            if attack is None:
+                self._send(404, "application/json", json.dumps({"error": "no such attack"}))
+            else:
+                self._send(200, "application/json", json.dumps(run_attack(attack)))
+        else:
+            self._send(404, "text/plain; charset=utf-8", "Not found")
+
+    def log_message(self, format, *args):
+        pass  # keep the terminal quiet
+
+
+def main():
+    server = HTTPServer((HOST, PORT), Handler)
+    address = f"http://{HOST}:{PORT}/"
+    print(f"Attack Arena is running at {address}  (press Ctrl+C to stop)")
+    if "--no-browser" not in sys.argv:
+        webbrowser.open(address)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nStopped.")
+
+
+if __name__ == "__main__":
+    main()
