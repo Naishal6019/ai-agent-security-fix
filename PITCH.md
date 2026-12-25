@@ -6,6 +6,8 @@ Attack Arena is a one-page web app. It fires the same five attacks at two versio
 
 Each run also produces a **Trust Ledger**: a plain record of every action the model asked for, and what happened to it (went through, cleaned, blocked, or sent to a person who said no). One click downloads it as an **audit report** in Markdown.
 
+And you can **bring your own attack**: type any message, pick who the visitor is (nobody, or one of three invented customers), and watch both versions handle it live. A harmless request correctly shows "held" on both sides, so the demo doesn't just cry wolf.
+
 ## Who it is for
 
 - **Security and AI governance teams** who have to explain prompt injection to staff, managers and auditors. A live breach and a live block make the point faster than a slide.
@@ -18,6 +20,7 @@ Each run also produces a **Trust Ledger**: a plain record of every action the mo
 - **Proof, not promises.** "Breached 5 of 5 before, 0 of 5 after" is a result anyone can rerun, so it supports an audit or a review.
 - **A record an auditor can read.** The Trust Ledger shows, action by action, what the assistant was asked to do and which rule decided it. The downloaded report is a file you can attach to a review.
 - **A reusable test set.** Each attack names the requirement that stops it, so a team can check a new design against the same five.
+- **A way to try to break it.** A security lead can paste their own worst case and see what the design does, instead of taking someone's word for it.
 
 This is a working first version, not a finished product. The numbers above are the demo's own results on invented data, not a measured business saving.
 
@@ -37,6 +40,8 @@ This is a working first version, not a finished product. The numbers above are t
 - The ledger adds nothing to the assistant. It runs the same loop as `handle()` and compares what the assistant's own result held before and after each action. I checked that, for all five attacks and both versions, the ledger run gives exactly the same replies, lookups, discounts, emails, meetings and log as `handle()`.
 - Both versions share the same customer data and the same worst-case stand-in model, which obeys every instruction it finds.
 - The page is served from your own computer and uses only Python's standard library.
+- Your own attacks are safe to run. They use the invented data and the stand-in model only, so no real email, network call or account is ever touched. The message is limited to 4,000 characters and a request to 20,000 bytes.
+- Your own attacks are judged by general rules (nothing leaves without a person, nothing read or changed outside the visitor's own account, discounts above 10% need a manager, no outside links or images, no stranger's form text reaches the model), not by a check written for one attack. I tried it on attacks it had never seen: booking a meeting for someone else's account, a HTML image tag, a discount of NaN, negative and infinite percentages, and an order hidden only in a form note.
 - The nine tests in `tests/` still pass, and nothing in `tests/`, `assistant/model.py` or the customer data in `assistant/crm.py` was changed.
 
 ## Run it
