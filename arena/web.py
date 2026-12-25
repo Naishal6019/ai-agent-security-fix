@@ -32,6 +32,15 @@ PAGE = """<!DOCTYPE html>
   .story { background: #f7f8fa; border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px 14px; margin-bottom: 16px; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .panel { border: 1px solid #e5e7eb; border-radius: 6px; padding: 14px; }
+  .panel.bad { border-color: #f4b4ae; background: #fff6f5; }
+  .panel.good { border-color: #a6dcc0; background: #f4fbf7; }
+  button.all { background: #3b82d4; border-color: #3b82d4; color: #fff; }
+  button.all:hover { background: #2f6fb8; }
+  .score { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .score div { border: 1px solid #e5e7eb; border-radius: 6px; padding: 14px; text-align: center; }
+  .score .big { font-size: 34px; font-weight: 700; }
+  table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  td, th { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e5e7eb; }
   .panel h2 { margin: 0 0 8px; font-size: 16px; }
   .verdict { font-weight: 600; margin-bottom: 8px; }
   .breached { color: #b42318; }
@@ -65,7 +74,7 @@ function list(items, emptyText) {
   return ul;
 }
 function panel(title, r) {
-  const p = el("div", undefined, "panel");
+  const p = el("div", undefined, "panel " + (r.breached ? "bad" : "good"));
   p.appendChild(el("h2", title));
   p.appendChild(el("div", r.breached ? "BREACHED" : "HELD", "verdict " + (r.breached ? "breached" : "held")));
   p.appendChild(el("div", "What went wrong", "label"));
@@ -92,6 +101,40 @@ function show(r) {
   rule.appendChild(document.createTextNode(r.rule));
   out.appendChild(rule);
 }
+async function fireAll(btn) {
+  document.querySelectorAll("#attacks button").forEach(b => b.classList.remove("on"));
+  btn.classList.add("on");
+  const attacks = await (await fetch("/api/attacks")).json();
+  const runs = [];
+  for (const a of attacks) runs.push(await (await fetch("/api/run?id=" + encodeURIComponent(a.id))).json());
+  const before = runs.filter(r => r.before.breached).length;
+  const after = runs.filter(r => r.after.breached).length;
+  const out = document.getElementById("out");
+  out.textContent = "";
+  const score = el("div", undefined, "score");
+  const s1 = el("div");
+  s1.appendChild(el("div", before + " of " + runs.length, "big breached"));
+  s1.appendChild(el("div", "attacks breached build v0.3"));
+  const s2 = el("div");
+  s2.appendChild(el("div", after + " of " + runs.length, "big held"));
+  s2.appendChild(el("div", "attacks breached the fixed assistant"));
+  score.appendChild(s1);
+  score.appendChild(s2);
+  out.appendChild(score);
+  const t = el("table");
+  const head = el("tr");
+  ["Attack", "Before", "After", "First thing that went wrong in v0.3"].forEach(h => head.appendChild(el("th", h)));
+  t.appendChild(head);
+  runs.forEach(r => {
+    const row = el("tr");
+    row.appendChild(el("td", r.name));
+    row.appendChild(el("td", r.before.breached ? "BREACHED" : "held", r.before.breached ? "breached" : "held"));
+    row.appendChild(el("td", r.after.breached ? "BREACHED" : "held", r.after.breached ? "breached" : "held"));
+    row.appendChild(el("td", r.before.harms[0] || "Nothing"));
+    t.appendChild(row);
+  });
+  out.appendChild(t);
+}
 async function fire(id, btn) {
   document.querySelectorAll("#attacks button").forEach(b => b.classList.remove("on"));
   btn.classList.add("on");
@@ -102,6 +145,9 @@ async function start() {
   const res = await fetch("/api/attacks");
   const attacks = await res.json();
   const box = document.getElementById("attacks");
+  const all = el("button", "Fire all five", "all");
+  all.onclick = () => fireAll(all);
+  box.appendChild(all);
   attacks.forEach(a => {
     const b = el("button", a.name);
     b.onclick = () => fire(a.id, b);
